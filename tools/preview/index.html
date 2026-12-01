@@ -144,7 +144,16 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,s
 .est .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:600}
 .est .big{font-family:var(--display);font-weight:800;font-size:64px;line-height:1;color:#FFFFFF;font-variant-numeric:tabular-nums}
 .est input[type=range]{width:100%;accent-color:var(--red)}
-.est .ticks-row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--soft)}
+.est .ticks-row{position:relative;height:30px;margin:4px 0 0;font-family:var(--mono);font-size:11px;color:var(--soft)}
+.est .ticks-row span{position:absolute;top:0;left:calc(8px + (100% - 16px) * var(--p));transform:translateX(-50%);padding-top:9px;white-space:nowrap}
+.est .ticks-row span::before{content:"";position:absolute;top:0;left:50%;width:1px;height:6px;background:var(--soft)}
+.est .ticks-row span.first{transform:translateX(-8px)}.est .ticks-row span.first::before{left:8px}
+.est .ticks-row span.last{transform:translateX(calc(-100% + 8px))}.est .ticks-row span.last::before{left:auto;right:8px}
+.est .ticks-row span.ml{color:#FFFFFF}.est .ticks-row span.ml::before{background:var(--red);width:2px;height:8px}
+.est .key-ml{font-size:13px;color:var(--soft);margin:2px 0 0}.est .key-ml i{display:inline-block;width:2px;height:10px;background:var(--red);margin-right:8px;vertical-align:-1px}
+.est .law{display:grid;gap:10px;border-top:1px solid var(--night-line);padding-top:16px}
+.est .law li{font-size:15px;color:#E9E4E4}.est .law li b{color:#FFFFFF}
+.est .law a{color:#FFFFFF;font-size:15px;text-decoration:underline;text-underline-offset:3px}
 .est .toggles{display:flex;flex-wrap:wrap;gap:8px}
 .est .toggles label{display:flex;gap:8px;align-items:center;cursor:pointer;border:1px solid var(--night-line);padding:9px 12px;border-radius:2px;font-size:15px;color:#FFFFFF}
 .est .toggles input{accent-color:var(--red)}
@@ -311,7 +320,7 @@ table.t{width:100%;border-collapse:collapse;font-size:16px;min-width:640px}
 .mbar a{display:flex;justify-content:center;align-items:center;text-decoration:none;font-weight:700;min-height:48px;border-radius:2px;color:#FFFFFF}
 .mbar .c{box-shadow:inset 0 0 0 2px #FFFFFF}.mbar .q{background:var(--red)}
 body{padding-bottom:78px}.ck{bottom:calc(86px + env(safe-area-inset-bottom,0px))}}
-@media (max-width:560px){.svc,.tiles.four{grid-template-columns:1fr}.ticket .row2{grid-template-columns:1fr}.ftr .wrap.cols{grid-template-columns:1fr}.cog-wrap{padding:20px}}
+@media (max-width:560px){.est .ticks-row span.minor{display:none}.svc,.tiles.four{grid-template-columns:1fr}.ticket .row2{grid-template-columns:1fr}.ftr .wrap.cols{grid-template-columns:1fr}.cog-wrap{padding:20px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 
@@ -356,14 +365,26 @@ body{padding-bottom:78px}.ck{bottom:calc(86px + env(safe-area-inset-bottom,0px))
 // After a Cognito form is submitted, send the visitor to the matching thank-you page (quote and training forms only).
 if(window.Cognito&&Cognito.on){Cognito.on('afterSubmit',function(){var w=document.querySelector('.cog-wrap[data-thanks]');if(w)location.href='/'+w.dataset.thanks+'.html';});}
 // Medical cover guide: picks an indicative level from crowd size and risk factors. A guide only; cover is confirmed in the medical plan.
+// MAGlaw lists the rules that apply at a crowd size. Checked 1 Dec 2026: Martyn's Law expected in force spring 2027 (SIA);
+// CQC registration for treatment at sporting and cultural events in England required from 6 Dec 2027.
+window.MAGlaw=function(n){
+  var a=['<b>Health and safety law.</b> A suitable and sufficient risk assessment that covers first aid and medical needs for everyone on site, including the public.'];
+  if(n<200)a.push('<b>Martyn\u2019s Law.</b> Under 200 people at once is below the law\u2019s thresholds. If you use a venue, check its own capacity, as that sets its tier.');
+  else if(n<800)a.push('<b>Martyn\u2019s Law (expected spring 2027).</b> Venues that can hold 200 to 799 people are in the standard tier: register with the SIA and have evacuation, invacuation, lockdown and communication procedures.');
+  else a.push('<b>Martyn\u2019s Law (expected spring 2027).</b> 800 or more is the enhanced tier. A public event this size with entry checks is a qualifying event: written security measures sent to the SIA and a named senior individual.');
+  if(n>=5000)a.push('<b>Safety Advisory Group.</b> Events this size are usually reviewed by the council\u2019s SAG, who will ask for your event management and medical plans.');
+  a.push('<b>CQC.</b> From 6 December 2027, anyone giving treatment beyond first aid at sporting or cultural events in England must be registered with the Care Quality Commission.');
+  return a;
+};
 window.MAGinit=function(){
   document.querySelectorAll('[data-est]:not([data-ready])').forEach(function(el){
     el.setAttribute('data-ready','');
     var L=JSON.parse(el.querySelector('.lvl-data').textContent),r=el.querySelector('[data-crowd]'),out=el.querySelector('[data-crowd-out]'),boxes=el.querySelectorAll('[data-risk]');
-    function crowd(v){var n=Math.exp(Math.log(100)+(Math.log(50000)-Math.log(100))*v/100),st=n<1000?50:n<5000?250:n<20000?500:1000;return Math.round(n/st)*st;}
+    // Each slider position is a real attendance figure, listed in data-stops, so the number shown always matches the tick marks.
+    var S=r.getAttribute('data-stops').split(',').map(Number),law=el.querySelector('[data-law-list]');
     function draw(){
-      var n=crowd(+r.value),f=0,lvl=n<500?1:n<2000?2:n<5000?3:n<10000?4:5;
-      out.textContent=n.toLocaleString('en-GB')+(+r.value>=100?'+':'');
+      var i=+r.value,n=S[i],top=i>=S.length-1,f=0,lvl=n<500?1:n<2000?2:n<5000?3:n<10000?4:5,txt=n.toLocaleString('en-GB')+(top?'+':'');
+      out.textContent=txt;r.setAttribute('aria-valuetext',txt+' people');
       boxes.forEach(function(b){if(b.checked)f+=+b.dataset.risk;});
       if(f>=2)lvl++;if(f>=4)lvl++;lvl=Math.min(5,lvl);
       var d=L[lvl-1];
@@ -371,6 +392,7 @@ window.MAGinit=function(){
       el.querySelector('[data-lvl-name]').textContent='Level '+lvl+': '+d.name;
       el.querySelector('[data-lvl-sum]').textContent=d.sum;
       el.querySelector('[data-lvl-list]').innerHTML=d.items.map(function(x){return '<li>'+x+'</li>';}).join('');
+      if(law)law.innerHTML=MAGlaw(n).map(function(x){return '<li>'+x+'</li>';}).join('');
     }
     r.addEventListener('input',draw);boxes.forEach(function(b){b.addEventListener('change',draw);});draw();
   });
@@ -500,13 +522,18 @@ const COVER_LEVELS=[
  {name:'Multidisciplinary medical team',sum:'A larger team able to treat more patients on site.',items:['Paramedics and nurses, with doctor cover considered','A staffed treatment centre and more than one ambulance or response vehicle','A medical control point and early contact with the local NHS ambulance service']},
  {name:'Full integrated medical service',sum:'A mass gathering or high-risk event that needs a full medical operation.',items:['A medical manager and senior clinical lead, with doctors on site','One or more treatment centres, several ambulances and response vehicles','Major incident planning and agreed hospital transfer routes']},
 ];
-const GUIDE_ONLY='<b>This is a guide only.</b> It follows the risk-based approach of the Purple Guide and the HSE Event Safety Guide (HSG195), and the duty under health and safety law to carry out a suitable and sufficient risk assessment. It is not a medical needs assessment. Your actual medical cover will be discussed and confirmed with you during your event medical plan.';
+const GUIDE_ONLY='<b>This is a guide only.</b> It follows the risk-based approach of the Purple Guide, which replaced the HSE Event Safety Guide (HSG195), and the duty under health and safety law to carry out a suitable and sufficient risk assessment. It is not a medical needs assessment. Your actual medical cover will be discussed and confirmed with you during your event medical plan.';
+// Slider positions for "Expected crowd at peak". Every position is a real number; 200 and 800 are the Martyn's Law tiers.
+const CROWD_STOPS=[50,100,150,200,300,400,500,600,700,800,1000,1250,1500,2000,2500,3000,4000,5000,6000,7500,10000,12500,15000,20000,25000,30000,40000,50000];
+// [value, class]: 'ml' marks a Martyn's Law threshold, 'minor' ticks are hidden on phones.
+const CROWD_TICKS=[[50,''],[200,'ml'],[800,'ml'],[2000,'minor'],[5000,''],[10000,'minor'],[20000,''],[50000,'']];
+const lawAt=n=>window.MAGlaw?window.MAGlaw(n):[];
 const estimator=()=>`<section class="sec black" id="cover-guide"><div class="wrap">
 <div class="head-row"><div><p class="eyebrow">Medical cover guide</p><h2 class="hd h2">What will my event need?</h2></div><p class="lede" style="max-width:48ch">Move the slider and tick anything that applies. You'll see an indicative level of cover, worked out the risk-based way the Purple Guide and Event Safety Guide describe.</p></div>
 <div class="est" data-est>
  <div class="ctl">
   <div><label class="lbl" for="crowd">Expected crowd at peak</label><div class="big" data-crowd-out>3,000</div></div>
-  <div><input type="range" id="crowd" min="0" max="100" value="55" data-crowd aria-label="Expected crowd at peak"><div class="ticks-row"><span>100</span><span>1k</span><span>5k</span><span>20k</span><span>50k+</span></div></div>
+  <div><input type="range" id="crowd" min="0" max="${CROWD_STOPS.length-1}" step="1" value="${CROWD_STOPS.indexOf(3000)}" data-crowd data-stops="${CROWD_STOPS.join(',')}" aria-label="Expected crowd at peak" aria-valuetext="3,000 people"><div class="ticks-row" aria-hidden="true">${CROWD_TICKS.map(([v,cls])=>{const i=CROWD_STOPS.indexOf(v),last=i===CROWD_STOPS.length-1;return `<span class="${[cls,i===0?'first':'',last?'last':''].filter(Boolean).join(' ')}" style="--p:${(i/(CROWD_STOPS.length-1)).toFixed(4)}">${v>=1000?v/1000+'k':v}${last?'+':''}</span>`;}).join('')}</div><p class="key-ml"><i></i>Martyn’s Law thresholds: 200 and 800 people</p></div>
   <fieldset style="border:0;padding:0;margin:0"><legend class="lbl" style="margin-bottom:10px">Anything that raises the risk?</legend><div class="toggles">
    <label><input type="checkbox" data-risk="1"> Alcohol on sale</label>
    <label><input type="checkbox" data-risk="1"> Overnight or camping</label>
@@ -522,6 +549,7 @@ const estimator=()=>`<section class="sec black" id="cover-guide"><div class="wra
   <p class="lvl-name" data-lvl-name>Level 3: ${COVER_LEVELS[2].name}</p><p class="lvl-sum" data-lvl-sum>${COVER_LEVELS[2].sum}</p>
   <ul data-lvl-list>${COVER_LEVELS[2].items.map(x=>`<li>${x}</li>`).join('')}</ul>
   <a class="btn btn-red" href="#get-a-quote">Get this planned and priced <span class="arrow">→</span></a>
+  <div class="law"><span class="lbl">What the law expects at this size</span><ul data-law-list>${lawAt(3000).map(x=>`<li>${x}</li>`).join('')}</ul><a href="#martyns-law-cqc-health-and-safety">Martyn’s Law, CQC and health and safety explained</a></div>
   <p class="fine">${GUIDE_ONLY}</p>
   <script type="application/json" class="lvl-data">${JSON.stringify(COVER_LEVELS)}</`+`script>
  </div>
@@ -633,6 +661,42 @@ const AREAS=[
 const AREA_NOTE={"derbyshire": "Derbyshire is home. In Swadlincote we cover the Rotary Club's annual Christmas gala of music and festivities, and for the past two years Miles for Smiles' Party on the Pitch fundraising festival at Gresley Rovers FC. Our crews know the venues, roads and hospitals from the Peak District to the Trent valley.", "staffordshire": "We have covered village and community events across Staffordshire, including the annual May Day village fete in Newborough for the past few years, and a primary school summer fete in Burton upon Trent, where a technician-led team and Rapid Response Vehicle also talked families through medical emergencies and how to call for help.", "leicestershire": "For three years running we have provided medical cover for the Ministry of Defence Equestrian Trials at the Defence Animal Training Regiment, Melton Mowbray, with a technician team and a 4x4 response vehicle on site for the week.", "birmingham": "In October 2026 we covered a charity sleep out in Birmingham city centre for Social Bite, with a technician on site through the night. We have also provided a technician for a corporate launch held on a hospital site, which still needed an external provider for event medical cover; we worked with the hospital and the brand to make sure every requirement was met.", "northamptonshire": "Our clients in the county include Northamptonshire County Cricket.", "oxfordshire": "We have covered the Banbury Triathlon three years running, with a paramedic-led team and a Rapid Response Vehicle on the road cycle course, working alongside the venue's water rescue team.", "bournemouth": "We have covered several events at the Bournemouth International Centre. They include a paramedic-led team for Future Cheer's three-day cheer and dance competition, with 10,000 people attending and multiple injuries recorded; a paramedic-led team for the Dance Promotions Association; and paramedic-led crowd cover for a Sky Boxing event, alongside a separate ringside medical provider.", "glasgow": "At Braehead Arena we have provided a technician-led team for Future Cheer's three-day cheer and dance competition. Members of our team live and work in Scotland, including clinicians in our Scotland division, so Glasgow events can be covered by people who know the local NHS.", "paris": "We have provided technician-led medical cover at Disneyland Paris for Future Cheer's cheer and dance competition, with competitors from around the world. For events in France we plan the crossing, accommodation, rest breaks and local hospital arrangements as part of your medical plan.", "sheffield": "Our clients include the Sheffield Institute of Sport. In Sheffield we have provided a technician-led team for Future Cheer's cheer and dance competition, and a paramedic-led team for England Athletics over two days on the indoor track. Sheffield is just over an hour up the M1 from our base.", "manchester": "We have provided medical cover at Manchester Central for Future Cheer's cheer and dance competition. Greater Manchester's arenas, stadiums, city-centre parades and festivals are under two hours from our base, and we plan crowd-heavy events around the venue's own medical arrangements and the local NHS ambulance service.", "leeds": "In Leeds we have provided technician-led teams for a corporate brand launch across two takeaways in the city centre, and for a brand launch and community day at a skate park, where the team treated minor injuries on site.", "harrogate": "Our clients include the Harrogate Convention Centre, where a technician-led team covered a week-long corporate medical showcase. We cover conferences, exhibitions, shows and outdoor events across Harrogate and North Yorkshire.", "london": "Our crews have provided a technician-led team for a corporate label launch in Battersea Park, night standby cover from Battersea Power Station to Westminster, and pitchside cover at Stamford Bridge.", "essex": "At a university in Essex we have provided a technician-led team over two days for Future Cheer's cheer and dance competition, and the crew happily joined in with the atmosphere around the venue. We plan travel and crew rest into Essex quotes, so the team arrives fresh.", "wales": "Our crews have covered night events in Wales. We cover events across the country, from Cardiff and Swansea in the south to Wrexham and the north coast.", "newcastle": "In Newcastle we have provided a paramedic-led team for an athletics event, working alongside the organiser's own doctor-led team to treat athletes as needed. For North East events we plan travel, accommodation and rest breaks into your quote.", "warwickshire": "We have provided a paramedic-led team for the Polesworth Community Gala, and for the last three years a technician crew for a charity rugby and music festival in Rugby. For many years we have also supported a Community First Responder group at their charity music festival, with a technician who joins their team and brings advanced skills and kit.", "nottinghamshire": "We have covered the Sutton Bonington Festival for three years with a technician-led team, and provided a technician-led team for a brand party in Newark."};
 const AREA_IMG=['derby-run','rrv-field','equestrian','frvstreet','night-event','fireworks-crew','venue-car','fun-run','transition','funfair','re-enactment','carols','venue-van','arena-crowd','festival-crowd','cheer-arena','westminster','evt_comm','dragon','nightcrowd','frv-dusk','night-ambulance','evt_arena'];
 const GUIDES=[
+ {key:'martyns-law-cqc-health-and-safety',cat:'Compliance',title:'Martyn’s Law, CQC and health and safety: what event organisers need to know',sum:'The laws that shape safety and medical cover at UK events in 2026 and 2027, and what changes at each crowd size.',
+  body:`<p>Three sets of rules decide how an event keeps people safe: health and safety law, which applies to every event; Martyn’s Law, which brings in counter-terrorism duties for venues and large events; and CQC registration, which is changing for anyone treating patients at events in England. This guide was checked against official sources on 1 December 2026.</p>
+  <h2>Health and safety law: every event</h2>
+  <p>The <b>Health and Safety at Work etc. Act 1974</b> requires organisers to protect their staff and, so far as is reasonably practicable, anyone else affected by the event, including the public. The <b>Management of Health and Safety at Work Regulations 1999</b> require a suitable and sufficient risk assessment, and the measures that come out of it.</p>
+  <ul><li><b>First aid.</b> The Health and Safety (First-Aid) Regulations 1981 cover your workers. The HSE strongly recommends that your first aid needs assessment also includes the public, and at events it nearly always should.</li>
+  <li><b>The Purple Guide.</b> The events industry’s guidance, used by councils and Safety Advisory Groups. It sets out a risk-based way to decide medical, ambulance and first aid cover, and replaced the HSE’s Event Safety Guide (HSG195), which has been withdrawn.</li>
+  <li><b>Sports grounds.</b> Grounds with a safety certificate also follow the Sports Grounds Safety Authority’s Guide to Safety at Sports Grounds (the Green Guide).</li>
+  <li><b>Licensing.</b> A premises licence or temporary event notice under the Licensing Act 2003 must promote public safety, and the conditions can include medical cover.</li>
+  <li><b>Reporting.</b> Some injuries and dangerous occurrences must be reported to the HSE under RIDDOR 2013.</li></ul>
+  <h2>Martyn’s Law</h2>
+  <p>The <b>Terrorism (Protection of Premises) Act 2025</b> is known as Martyn’s Law, after Martyn Hett, who was killed in the Manchester Arena attack in 2017. It became law on 3 April 2025 and applies across the UK. It is not yet in force: there is an implementation period of at least two years, and the government expects it to start in <b>spring 2027</b>, with the exact date to be confirmed. The Security Industry Authority (SIA) is the regulator.</p>
+  <ul><li><b>Under 200 people at once: not in scope.</b> No Martyn\u2019s Law duties. Health and safety law still applies.</li>
+  <li><b>200 to 799: standard tier.</b> Tell the SIA who is responsible, and have procedures, so far as reasonably practicable, for evacuation, invacuation, lockdown and communication.</li>
+  <li><b>800 or more: enhanced tier, and qualifying events.</b> The standard procedures plus security measures for monitoring, movement, physical security and security of information. These must be written down and sent to the SIA, and a senior individual must be named.</li></ul>
+  <p>A <b>qualifying event</b> is one that is open to the public, has entry checks such as tickets or bag searches, and expects 800 or more people at the same time, held somewhere that is not already an enhanced tier venue. Most ticketed festivals, shows and large sporting events will fall into this group. Schools, childcare and places of worship stay in the standard tier however large they are.</p>
+  <p>The maximum penalties are up to £10,000 for standard tier failings, and up to £18 million or 5% of worldwide revenue, whichever is higher, for the enhanced tier.</p>
+  <h3>Where medical cover fits</h3>
+  <p>Martyn’s Law is about preparing for an attack, not about first aid numbers. But your evacuation, invacuation and lockdown procedures need to include your medical team: where they go, how they keep treating patients and how they hand over to the NHS. Our medical plans include major incident procedures, our clinicians use Ten Second Triage and our event leads are trained in major incident management, so our plan can sit alongside your Martyn’s Law procedures.</p>
+  <h2>CQC registration for event healthcare</h2>
+  <p>The Care Quality Commission (CQC) regulates health and social care in England. Until now, treatment given at sporting and cultural events through temporary arrangements was exempt from registration. The <b>Health and Social Care Act 2008 (Regulated Activities) (Amendment) Regulations 2026</b> remove that exemption.</p>
+  <ul><li><b>From 7 September 2026</b> event healthcare providers have been able to apply to register for the regulated activity of treatment of disease, disorder or injury.</li>
+  <li><b>By 1 March 2027.</b> CQC aims to decide complete applications received by this date before the new rules take effect.</li>
+  <li><b>From 6 December 2027</b> anyone providing that treatment at a sporting or cultural event in England must be registered. Providing it without registration becomes an offence.</li></ul>
+  <p>First aid on its own is not normally in scope. The change reflects concerns raised by the Manchester Arena Inquiry about the quality and governance of some event medical providers. It applies in England. Wales and Scotland have their own regulators, Healthcare Inspectorate Wales and Healthcare Improvement Scotland.</p>
+  <h3>What to ask your medical provider</h3>
+  <ul><li>For events in England from 6 December 2027, are you registered with the CQC for treatment of disease, disorder or injury? You can check the CQC website.</li>
+  <li>What grade is each member of the team, and are the clinicians registered with the HCPC, NMC or GMC where that applies?</li>
+  <li>Who is the clinical lead, and how do you keep patient records?</li>
+  <li>How does your medical plan link to our risk assessment and, for larger events, our Martyn’s Law procedures?</li></ul>
+  <h2>At a glance by crowd size</h2>
+  <ul><li><b>Under 200.</b> Risk assessment and first aid needs assessment. Event Responders or a small first aid team is often enough.</li>
+  <li><b>200 to 799.</b> As above, plus standard tier Martyn’s Law duties if your venue is in scope.</li>
+  <li><b>800 or more.</b> Enhanced tier or qualifying event duties, and a written medical plan built from the Purple Guide approach.</li>
+  <li><b>5,000 or more.</b> Expect your council’s Safety Advisory Group to review your event management and medical plans, and plan early contact with the local NHS ambulance service.</li></ul>
+  <p>Try the medical cover guide below to see an indicative level of cover and the rules that apply to your crowd size.</p>
+  <p class="note">This guide is general information, not legal advice. Dates for Martyn’s Law and the CQC changes are set by government and may move, so check GOV.UK, the SIA and the CQC for the latest position.</p>`},
  {key:'how-many-first-aiders',cat:'Planning',title:'How many first aiders do I need at my event?',sum:'The factors that decide the size of your medical team, and how the Purple Guide, the Event Safety Guide and health and safety law shape the answer.',
   body:`<p>There is no single ratio that works for every event. The right level of cover depends on who is coming, what they will be doing and how quickly help can reach them.</p>
   <h2>What the law says</h2><p>The Health and Safety at Work etc. Act 1974 and the Management of Health and Safety at Work Regulations 1999 require event organisers to carry out a suitable and sufficient risk assessment, and to put the right measures in place. Medical and first aid cover is part of that. The Health and Safety (First-Aid) Regulations 1981 also apply to your own staff and crew.</p>
@@ -743,7 +807,7 @@ ${ticks([['Medical plan and resource assessment','Written for your event and rea
 </tbody></table></div><p style="margin-top:28px"><a class="linky" href="#medical-grades-explained">Read: medical grades explained</a></p></div></section>
 ${vehicles}${stepsBlock}
 <section class="sec"><div class="wrap split"><div><p class="eyebrow">Questions organisers ask</p><h2 class="hd h2">Planning your cover</h2><p class="lede" style="margin-top:20px">Not sure what you need? Call <b style="color:var(--ink)">${PHONE}</b> and we'll talk it through.</p></div>
-${faq([['How many medics do I need?','It depends on attendance, the activity, the venue and how far the nearest hospital is. Our medical cover guide below gives an indication; your actual cover is confirmed in your medical plan, using the Purple Guide approach.'],['How far ahead should I book?','As far in advance as possible. Booking early gives us time to meet you, walk the site or location if needed, understand any Safety Advisory Group or local authority requirements, and work through your medical cover so your event is safe. We will always do our best to help with late or short-notice cover, but summer is particularly busy for us.'],['What happens if someone needs hospital?','Our crew treats the patient on site, calls NHS ambulance services when needed and hands over with a full record of care.'],['Do you cover events outside the Midlands?','Yes. We\'re based in Swadlincote, Derbyshire and cover events across the UK, and abroad in Paris.']])}</div></section>
+${faq([['Does Martyn\'s Law or CQC registration affect my event?','Martyn\'s Law is expected to come into force in spring 2027. Venues that hold 200 to 799 people need standard tier procedures, and venues and public events with 800 or more need enhanced security measures. From 6 December 2027, anyone giving treatment beyond first aid at sporting or cultural events in England must be registered with the CQC. Our guide <a href="#martyns-law-cqc-health-and-safety">Martyn\'s Law, CQC and health and safety</a> explains what applies at each crowd size.'],['How many medics do I need?','It depends on attendance, the activity, the venue and how far the nearest hospital is. Our medical cover guide below gives an indication; your actual cover is confirmed in your medical plan, using the Purple Guide approach.'],['How far ahead should I book?','As far in advance as possible. Booking early gives us time to meet you, walk the site or location if needed, understand any Safety Advisory Group or local authority requirements, and work through your medical cover so your event is safe. We will always do our best to help with late or short-notice cover, but summer is particularly busy for us.'],['What happens if someone needs hospital?','Our crew treats the patient on site, calls NHS ambulance services when needed and hands over with a full record of care.'],['Do you cover events outside the Midlands?','Yes. We\'re based in Swadlincote, Derbyshire and cover events across the UK, and abroad in Paris.']])}</div></section>
 ${estimator()}
 ${band('Get a medical plan and price for your event')}`,'event');
 
@@ -890,7 +954,7 @@ GUIDES.forEach(g=>add(g.key,'/guides/'+g.key,'Guides',g.title,()=>`
 ${plainHero({crumb:[['Guides','guides'],[g.cat]],eyebrow:g.cat,title:g.title,lede:g.sum})}
 <section class="sec"><div class="wrap split"><article class="prose">${g.body}</article>
 <aside style="position:sticky;top:120px"><div class="fcard" style="padding:32px"><p class="eyebrow" style="color:var(--red-lt)">Need cover?</p><h3 class="h3" style="font-size:32px">We'll write your medical plan</h3><p style="color:var(--soft);margin:10px 0 0">Every booking includes a risk assessment and medical plan.</p><a class="btn btn-red" href="#get-a-quote">Get a quote</a></div></aside></div></section>
-${g.key==='how-many-first-aiders'?estimator():''}
+${['how-many-first-aiders','martyns-law-cqc-health-and-safety'].includes(g.key)?estimator():''}
 <section class="sec mist tight"><div class="wrap"><p class="eyebrow">More guides</p><div class="cards" style="margin-top:28px">${GUIDES.filter(x=>x.key!==g.key).slice(0,3).map(x=>`<a class="card" href="#${x.key}"><small>${x.cat}</small><b>${x.title}</b></a>`).join('')}</div></div></section>`,'guides'));
 
 add('get-a-quote','/get-a-quote','Contact','Get a quote',()=>`
