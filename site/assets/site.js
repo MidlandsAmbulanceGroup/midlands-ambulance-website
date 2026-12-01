@@ -1,5 +1,31 @@
-// After a Cognito form is submitted, send the visitor to the matching thank-you page (quote and training forms only).
-if(window.Cognito&&Cognito.on){Cognito.on('afterSubmit',function(){var w=document.querySelector('.cog-wrap[data-thanks]');if(w)location.href='/'+w.dataset.thanks+'.html';});}
+// After a quote or training Cognito form is submitted, copy the entry to the UKMRG Control Centre (Client Hub pipeline),
+// then send the visitor to the matching thank-you page. Cognito keeps the entry and sends its emails either way, so a failed
+// copy never stops the visitor. Careers forms have no data-thanks and are not copied.
+(function(){
+  var INTAKE='https://mag-sag-operations-ukrmg.vercel.app/api/intake?key=mag-website';
+  function flat(o,p,out){Object.keys(o||{}).forEach(function(k){var v=o[k];if(/^\$|^(Id|Entry|Form|Order)$/.test(k)||v==null||v==='')return;
+    if(Array.isArray(v)){v=v.map(function(x){return x&&typeof x==='object'?(x.FirstAndLast||x.Name||JSON.stringify(x)):x;}).join(', ');if(v)out[p+k]=v;}
+    else if(typeof v==='object'){if(v.FirstAndLast)out[p+k]=v.FirstAndLast;else if(v.FullAddress)out[p+k]=v.FullAddress;else flat(v,p+k+'.',out);}
+    else out[p+k]=String(v);});return out;}
+  function pick(f,re,not){var k=Object.keys(f).filter(function(k){return re.test(k)&&!(not&&not.test(k));})[0];return k?f[k]:'';}
+  function toIntake(kind,entry){
+    var f=flat(entry,'',{}),d={form:kind,page:location.pathname,source:'cognito'};
+    d.name=pick(f,/(^|\.)(Your)?(Full)?Name$/i,/Event|Venue|Company|Organisation|Course/i);
+    d.contact=[pick(f,/Email/i),pick(f,/Phone|Mobile|Telephone/i)].filter(Boolean).join(' / ');
+    if(kind==='quote'){d.eventType=pick(f,/EventType$/i);d.eventDate=pick(f,/(Start|Event)Date$/i);d.venue=pick(f,/VenuePostcode$/i)||pick(f,/Venue/i);d.attendance=pick(f,/Attendance/i);}
+    else{d.course=pick(f,/Course/i);d.preferredDates=pick(f,/Date/i);d.attendees=pick(f,/Delegates|Attendees|NumberOf/i);}
+    d.message=Object.keys(f).map(function(k){return k.replace(/\./g,' > ').replace(/([a-z])([A-Z])/g,'$1 $2')+': '+f[k];}).join('\n');
+    Object.keys(d).forEach(function(k){if(!d[k])delete d[k];});return d;}
+  window.MAGtoIntake=toIntake;
+  if(!(window.Cognito&&Cognito.on))return;
+  Cognito.on('afterSubmit',function(e){
+    var w=document.querySelector('.cog-wrap[data-thanks]');if(!w)return;
+    var go=function(){location.href='/'+w.dataset.thanks+'.html';},done=false,next=function(){if(!done){done=true;go();}};
+    try{var entry=e&&e.data&&e.data.entry;if(!entry)return next();
+      fetch(INTAKE,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(toIntake(/training/.test(w.dataset.thanks)?'training':'quote',entry))}).then(next,next);
+      setTimeout(next,4000);}catch(err){next();}
+  });
+})();
 // Medical cover guide: picks an indicative level from crowd size and risk factors. A guide only; cover is confirmed in the medical plan.
 // MAGlaw lists the rules that apply at a crowd size. Checked 1 Dec 2026: Martyn's Law expected in force spring 2027 (SIA);
 // CQC registration for treatment at sporting and cultural events in England required from 6 Dec 2027.

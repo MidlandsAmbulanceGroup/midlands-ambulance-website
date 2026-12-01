@@ -20,6 +20,8 @@ The new www.midlandsambulance.co.uk: a static site hosted on Wix (Wix Headless).
 - The hero "quick quote" boxes send visitors to the quote page with their answers in the address (`?type=&date=&size=&pc=`), which are filled into Cognito form 15. Check this on the live site.
 - Rebuild without `noindex`, then point the domain at the Wix Headless site and add the 301 redirects from the site plan.
 
+Enquiries: the quote and training Cognito forms email the team as usual, and `site.js` also copies each entry to the UKMRG Control Centre (Client Hub pipeline) at `/api/intake?key=mag-website` before showing the thank-you page.
+
 Rules for content: never call courses "accredited"; no CQC registration claims or patient conveyance until CQC registration is granted; no FREC pages until delivered through an approved centre; no star rating until real Google reviews exist.
 
 ## SEO
