@@ -1,14 +1,26 @@
 // After a Cognito form is submitted, send the visitor to the matching thank-you page (quote and training forms only).
 if(window.Cognito&&Cognito.on){Cognito.on('afterSubmit',function(){var w=document.querySelector('.cog-wrap[data-thanks]');if(w)location.href='/'+w.dataset.thanks+'.html';});}
 // Medical cover guide: picks an indicative level from crowd size and risk factors. A guide only; cover is confirmed in the medical plan.
+// MAGlaw lists the rules that apply at a crowd size. Checked 1 Dec 2026: Martyn's Law expected in force spring 2027 (SIA);
+// CQC registration for treatment at sporting and cultural events in England required from 6 Dec 2027.
+window.MAGlaw=function(n){
+  var a=['<b>Health and safety law.</b> A suitable and sufficient risk assessment that covers first aid and medical needs for everyone on site, including the public.'];
+  if(n<200)a.push('<b>Martyn\u2019s Law.</b> Under 200 people at once is below the law\u2019s thresholds. If you use a venue, check its own capacity, as that sets its tier.');
+  else if(n<800)a.push('<b>Martyn\u2019s Law (expected spring 2027).</b> Venues that can hold 200 to 799 people are in the standard tier: register with the SIA and have evacuation, invacuation, lockdown and communication procedures.');
+  else a.push('<b>Martyn\u2019s Law (expected spring 2027).</b> 800 or more is the enhanced tier. A public event this size with entry checks is a qualifying event: written security measures sent to the SIA and a named senior individual.');
+  if(n>=5000)a.push('<b>Safety Advisory Group.</b> Events this size are usually reviewed by the council\u2019s SAG, who will ask for your event management and medical plans.');
+  a.push('<b>CQC.</b> From 6 December 2027, anyone giving treatment beyond first aid at sporting or cultural events in England must be registered with the Care Quality Commission.');
+  return a;
+};
 window.MAGinit=function(){
   document.querySelectorAll('[data-est]:not([data-ready])').forEach(function(el){
     el.setAttribute('data-ready','');
     var L=JSON.parse(el.querySelector('.lvl-data').textContent),r=el.querySelector('[data-crowd]'),out=el.querySelector('[data-crowd-out]'),boxes=el.querySelectorAll('[data-risk]');
-    function crowd(v){var n=Math.exp(Math.log(100)+(Math.log(50000)-Math.log(100))*v/100),st=n<1000?50:n<5000?250:n<20000?500:1000;return Math.round(n/st)*st;}
+    // Each slider position is a real attendance figure, listed in data-stops, so the number shown always matches the tick marks.
+    var S=r.getAttribute('data-stops').split(',').map(Number),law=el.querySelector('[data-law-list]');
     function draw(){
-      var n=crowd(+r.value),f=0,lvl=n<500?1:n<2000?2:n<5000?3:n<10000?4:5;
-      out.textContent=n.toLocaleString('en-GB')+(+r.value>=100?'+':'');
+      var i=+r.value,n=S[i],top=i>=S.length-1,f=0,lvl=n<500?1:n<2000?2:n<5000?3:n<10000?4:5,txt=n.toLocaleString('en-GB')+(top?'+':'');
+      out.textContent=txt;r.setAttribute('aria-valuetext',txt+' people');
       boxes.forEach(function(b){if(b.checked)f+=+b.dataset.risk;});
       if(f>=2)lvl++;if(f>=4)lvl++;lvl=Math.min(5,lvl);
       var d=L[lvl-1];
@@ -16,6 +28,7 @@ window.MAGinit=function(){
       el.querySelector('[data-lvl-name]').textContent='Level '+lvl+': '+d.name;
       el.querySelector('[data-lvl-sum]').textContent=d.sum;
       el.querySelector('[data-lvl-list]').innerHTML=d.items.map(function(x){return '<li>'+x+'</li>';}).join('');
+      if(law)law.innerHTML=MAGlaw(n).map(function(x){return '<li>'+x+'</li>';}).join('');
     }
     r.addEventListener('input',draw);boxes.forEach(function(b){b.addEventListener('change',draw);});draw();
   });
